@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.7 — 2026-11-02
+- `submit` takes the screenshot before contacting WoVP (about 1 s sooner after the button press), so the display has less time to change.
+- New `confirm_command`: shows you the new screenshot before sending; exit 0 sends, anything else cancels (`submit` then exits with 2).
+
 ## 0.1.6 — 2026-10-26
 - `submit` keeps every screenshot it sends in `log_dir/screenshots/` (`<date>_<time>_<table>.jpg`); if the upload fails, the error prints the `--image` command to resend it.
 - `logs clean` also deletes screenshots older than `keep_submitted_days`.

@@ -64,6 +64,8 @@ log_dir = "~/vpin_logs"                        # where the telemetry writes its 
 # on_screenshot = ""                           # `submit` hooks: commands run at each step, {message} = the text,
 # on_success = ""                              # e.g. "notify-send pinproof {message}" or a message on a cabinet screen
 # on_error = ""
+# confirm_command = ""                         # before sending a new screenshot: command with {file} and {message}
+                                               # (challenge name); exit 0 = send, anything else = cancel
 ```
 
 `PINPROOF_API_KEY` in the environment overrides `api_key`.
@@ -98,7 +100,9 @@ fails, the error shows the `pinproof submit --image ...` command to send it agai
 
 Bind `pinproof submit` to a hotkey or a cabinet button. The score is sent as `0` and read from the screenshot by WoVP
 (like VPin Studio does); every score is approved by the WoVP admins. Give `--score N` to send the number yourself.
-On alphanumeric displays wait until your score is shown — the display cycles through other texts after a game.
+Displays cycle through other texts after a game: press while your score is shown. The screenshot is taken first, about
+half a second after the command starts. To check it before it goes out, set `confirm_command`, e.g. a script that shows
+`{file}` and waits for a button; `submit` then exits with 2 if it says no.
 
 The challenge is found by, in order: `--challenge ID`, `--vps ID`, the VPS id in a [VPinFE](https://github.com/superhac/vpinfe)
 `.info` file next to the table, the challenge's script keywords (all must appear in the table file name or script),

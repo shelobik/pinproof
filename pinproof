@@ -26,7 +26,7 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
-VERSION = "0.1.6"
+VERSION = "0.1.7"
 API = "https://worldofvirtualpinball.com/api/whsc/v1"
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "pinproof" / "config.toml"
 DEFAULTS = {
@@ -44,8 +44,11 @@ DEFAULTS = {
     "on_screenshot": "",                 # `submit` hooks: commands run (not waited for) with {message} replaced,
     "on_success": "",                    # e.g. an on-screen message or a rumble on a cabinet
     "on_error": "",
+    "confirm_command": "",               # run (and waited for) before sending a new screenshot, {file} = the image:
+                                         # exit 0 = send, anything else = do not send
 }
 TIMERS = (("WoVP_Timer", 1000), ("WoVP_FastTimer", 50))
+CANCELLED = 2                            # exit code of `submit` when confirm_command said no
 
 
 class Fail(Exception):
@@ -429,24 +432,34 @@ def mark_log(cfg, vpx, challenge_name, score):
     return log
 
 
+def confirmed(cfg, img, challenge_name):
+    """Ask through confirm_command whether to send this image (exit 0 = yes)."""
+    parts = [p.replace("{file}", str(img)).replace("{message}", challenge_name) for p in shlex.split(cfg["confirm_command"])]
+    try:
+        return subprocess.run(parts).returncode == 0
+    except OSError as e:
+        raise Fail(f"confirm_command: {e}")
+
+
 def cmd_submit(cfg, a):
     vpx = Path(a.table).expanduser().absolute() if a.table else running_table()
     if not vpx:
         raise Fail("no table given and no running VPX found")
-    challenges = active_challenges(cfg)
-    if a.challenge:
-        ch = next((c for c in challenges if c["id"] == a.challenge), None)
-        if not ch:
-            raise Fail(f"challenge {a.challenge} is not active")
-        how = "--challenge"
-    else:
-        ch, how = match_challenge(cfg, challenges, vpx, a.vps)
-    end = ch.get("endDateUTC", "")[:16].replace("T", " ")
-    print(f"Table:     {vpx.name}\nChallenge: {ch['name']} [{ch.get('challengeTypeCode')}, ends {end} UTC] (matched by {how})")
     with tempfile.TemporaryDirectory(prefix="pinproof-") as tmp:
+        # First thing, before any network call: the display may change at any moment after the button press
         img = Path(a.image).expanduser() if a.image else screenshot(cfg, Path(tmp) / "score.png")
         if not img.is_file():
             raise Fail(f"image not found: {img}")
+        challenges = active_challenges(cfg)
+        if a.challenge:
+            ch = next((c for c in challenges if c["id"] == a.challenge), None)
+            if not ch:
+                raise Fail(f"challenge {a.challenge} is not active")
+            how = "--challenge"
+        else:
+            ch, how = match_challenge(cfg, challenges, vpx, a.vps)
+        end = ch.get("endDateUTC", "")[:16].replace("T", " ")
+        print(f"Table:     {vpx.name}\nChallenge: {ch['name']} [{ch.get('challengeTypeCode')}, ends {end} UTC] (matched by {how})")
         if img.suffix.lower() not in (".jpg", ".jpeg") and shutil.which("magick"):
             jpg = Path(tmp) / "score.jpg"
             if subprocess.run(["magick", str(img), "-quality", "90", str(jpg)]).returncode == 0:
@@ -460,7 +473,12 @@ def cmd_submit(cfg, a):
             shutil.copyfile(img, keep)
             img = keep
         print(f"Image:     {img}")
-        hook(cfg, "on_screenshot", f"Screenshot taken — submitting to {ch['name']}…")
+        if not a.image and cfg["confirm_command"]:
+            if not confirmed(cfg, img, ch["name"]):
+                notify("Score not submitted", f"{ch['name']} — not confirmed, nothing sent")
+                return CANCELLED
+        else:
+            hook(cfg, "on_screenshot", f"Screenshot taken — submitting to {ch['name']}…")
         if a.dry_run:
             print("Dry run: nothing sent.")
             hook(cfg, "on_success", f"Dry run — nothing sent ({ch['name']})")
