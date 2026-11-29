@@ -1,13 +1,5 @@
-# Current state
+# Current state — pinproof
 
-## Documented baseline
+Version 0.1.7 captures new screenshots before network requests and adds a configurable confirmation command before submission. See the [README](../README.md) and [changelog](../CHANGELOG.md) for configuration and release history.
 
-Public Python CLI for Linux VPX score proof and WoVP challenge integration. README documents installation, patching and score submission. Preserve original table backups and official telemetry provenance. Verify against disposable fixtures; no real score submission without explicit authorization.
-
-## Next work
-
-No implementation, installation or deployment authorized by this documentation update. Await an assigned task.
-
-## Verification
-
-Documentation baseline only. No application tests or runtime changes performed.
+**Next.** For the next change, verify patching or submission behavior on disposable inputs. Use explicit approval for a real score submission.
