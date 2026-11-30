@@ -1,5 +1,5 @@
 # Current state — pinproof
 
-Version 0.1.7 captures new screenshots before network requests and adds a configurable confirmation command before submission. See the [README](../README.md) and [changelog](../CHANGELOG.md) for configuration and release history.
+Version 0.1.8 prioritizes a unique table-name match over script keywords when submitting scores. See the [README](../README.md) and [changelog](../CHANGELOG.md) for configuration and release history.
 
-**Next.** For the next change, verify patching or submission behavior on disposable inputs. Use explicit approval for a real score submission.
+**Verification.** Six local matching checks passed, including Mass Effect with conflicting script keywords, VPS ID precedence, and the keyword fallback. Live WoVP submission still needs verification.

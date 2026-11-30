@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.8 — 2026-11-30
+- `submit` prefers a unique table name in the VPX filename over script keywords, which can match other tables.
+
 ## 0.1.7 — 2026-11-02
 - `submit` takes the screenshot before contacting WoVP (about 1 s sooner after the button press), so the display has less time to change.
 - New `confirm_command`: shows you the new screenshot before sending; exit 0 sends, anything else cancels (`submit` then exits with 2).

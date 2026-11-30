@@ -26,7 +26,7 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
-VERSION = "0.1.7"
+VERSION = "0.1.8"
 API = "https://worldofvirtualpinball.com/api/whsc/v1"
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "pinproof" / "config.toml"
 DEFAULTS = {
@@ -194,12 +194,19 @@ def table_script(cfg, vpx):
 
 
 def match_challenge(cfg, challenges, vpx, vps=None):
-    """Challenge for a table: by VPS id (argument or VPinFE .info), else by the challenge's script keywords."""
+    """Match by VPS ID, unique table name, or script keywords."""
     vps = vps or table_vps_id(vpx)
     if vps:
         hits = [c for c in challenges if (c.get("pinballTable") or {}).get("externalId") == vps]
         if hits:
             return hits[0], f"VPS id {vps}"
+    name_hits = []
+    for c in challenges:
+        name = (c.get("pinballTable") or {}).get("name")
+        if name and name.lower() in vpx.stem.lower():
+            name_hits.append(c)
+    if len(name_hits) == 1:
+        return name_hits[0], "table name"
     text = (vpx.name + "\n" + table_script(cfg, vpx)).lower()
     scored = []
     for c in challenges:
@@ -210,9 +217,6 @@ def match_challenge(cfg, challenges, vpx, vps=None):
                 scored.append(c)
     if len(scored) == 1:
         return scored[0], "script keywords"
-    name_hits = [c for c in challenges if (c.get("pinballTable") or {}).get("name", "").lower() in vpx.name.lower()]
-    if len(name_hits) == 1 and not scored:
-        return name_hits[0], "table name"
     if len(scored) > 1:
         raise Fail("several challenges match this table: " + ", ".join(c["name"] for c in scored) + " (use --challenge)")
     raise Fail(f"no active challenge for {vpx.name} (use --vps or --challenge)")
