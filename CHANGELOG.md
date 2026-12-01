@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.9 — 2026-12-02
+- Fix: `patch` logged the ROM as `norom` on tables without `cGameName` (e.g. Playboy uses `OptRom`); it now uses the variable the table assigns to `.GameName`.
+
 ## 0.1.8 — 2026-11-30
 - `submit` prefers a unique table name in the VPX filename over script keywords, which can match other tables.
 

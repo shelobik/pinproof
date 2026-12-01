@@ -26,7 +26,7 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
-VERSION = "0.1.8"
+VERSION = "0.1.9"
 API = "https://worldofvirtualpinball.com/api/whsc/v1"
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "pinproof" / "config.toml"
 DEFAULTS = {
@@ -224,7 +224,17 @@ def match_challenge(cfg, challenges, vpx, vps=None):
 
 # ---------------------------------------------------------------- patch
 
-def telemetry_block(cfg):
+def rom_name_expr(script):
+    """Script expression that holds the ROM name: cGameName, else the variable the table assigns to .GameName."""
+    if re.search(r'(?im)^\s*Const\s+cGameName\s*=', script):
+        return "cGameName"
+    m = re.search(r'(?im)^\s*(?:Controller)?\.GameName\s*=\s*([A-Za-z_]\w*)\s*(?:\'.*)?$', script)
+    if m and m.group(1).lower() != "cgamename":
+        return m.group(1)
+    return "cGameName"
+
+
+def telemetry_block(cfg, script=""):
     p = Path(os.path.expanduser(cfg["patcher"])) if cfg["patcher"] else None
     if p and p.is_dir():
         p = next((c for c in (p / "bin" / "wovp_script.vbs", p / "wovp_script.vbs") if c.exists()), p / "bin" / "wovp_script.vbs")
@@ -239,8 +249,8 @@ def telemetry_block(cfg):
         raise Fail("WoVP_LogDir not found in the telemetry script")
     if cfg["gamename_fix"]:
         # VPX 10.8.1 (Linux builds up to at least rev 5436): the B2SLegacy plugin treats a read of
-        # Controller.GameName as a write and crashes VPX. cGameName (table constant) holds the same ROM name.
-        text = re.sub(r"(WoVP_RomName = )Controller\.GameName", r"\1cGameName", text, count=1)
+        # Controller.GameName as a write and crashes VPX. The table's own ROM name variable holds the same name.
+        text = re.sub(r"(WoVP_RomName = )Controller\.GameName", lambda m: m.group(1) + rom_name_expr(script), text, count=1)
     return text
 
 
@@ -273,7 +283,7 @@ def append_block(path, block):
 
 
 def patch_table(cfg, vpx, dry, backup):
-    block = telemetry_block(cfg)
+    block = telemetry_block(cfg, table_script(cfg, vpx))
     tmp_root = Path(os.path.expanduser(cfg["temp_dir"])) if cfg["temp_dir"] else vpx.parent
     tmp = Path(tempfile.mkdtemp(prefix=".pinproof-patch-", dir=tmp_root))
     try:
