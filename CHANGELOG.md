@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.2.0 — 2026-12-05
+- `patch` now upgrades tables that carry an older WoVP telemetry script (e.g. to the v2.0 script of WoVP Patcher 2.0), as the official patcher does; before, it skipped them.
+
 ## 0.1.9 — 2026-12-02
 - Fix: `patch` logged the ROM as `norom` on tables without `cGameName` (e.g. Playboy uses `OptRom`); it now uses the variable the table assigns to `.GameName`.
 

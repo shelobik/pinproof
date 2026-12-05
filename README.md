@@ -51,7 +51,7 @@ Options: `--dir DIR`, `--ref TAG`, `--api-key KEY`, `--patcher PATH`.
 
 ```toml
 api_key = "your key from https://worldofvirtualpinball.com/en/challenge/settings?tab=general"
-patcher = "~/Downloads/WoVP_Patcher 1.2.0"     # folder of the official patcher (contains bin/wovp_script.vbs)
+patcher = "~/Downloads/WoVP_Patcher 2.0.0"     # folder of the official patcher (contains bin/wovp_script.vbs)
 vpxtool = "vpxtool"                            # path, if not in PATH
 log_dir = "~/vpin_logs"                        # where the telemetry writes its logs
 # screenshot_command = ""                     # empty: whole desktop with the first tool found (batocera-screenshot,
@@ -84,7 +84,9 @@ pinproof patch "Some Table.vpx"
 Same as the official patcher: two timers cloned from the table's first timer (`WoVP_Timer` 1000 ms,
 `WoVP_FastTimer` 50 ms) and the telemetry script appended to the table script. If the table has a sidecar script
 (`TABLE.vbs` next to the `.vpx`, which VPX runs instead of the embedded one), the script is appended there too.
-`WoVP_LogDir` is set to `log_dir`. A table that is already patched is left alone; to re-patch, restore the backup.
+`WoVP_LogDir` is set to `log_dir`. After downloading a newer official patcher, point `patcher` to it and run `patch`
+again: an older telemetry script is replaced (the timers and the original backup stay); an up-to-date table is left
+alone. If there is other code after the old script block, nothing is changed.
 
 **Submit** at the end of a game, while the final score is on screen:
 
@@ -127,7 +129,7 @@ to `false` once your VPX has the fix.
 ## Notes
 
 - Telemetry works on ROM (PinMAME) tables only, as with the official patcher.
-- Tested with VPX 10.8.1 Linux (BGFX), vpxtool 0.34.8 and 0.38.0, WoVP Patcher 1.2.0.
+- Tested with VPX 10.8.1 Linux (BGFX), vpxtool 0.34.8 and 0.38.0, WoVP Patcher 1.2.0 and 2.0.0.
 - API: WHSC API Integration Guide v1.0 (WoVP). Made with the WoVP admins' agreement; not an official WoVP tool.
 
 ## License

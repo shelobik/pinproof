@@ -26,7 +26,7 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
-VERSION = "0.1.9"
+VERSION = "0.2.0"
 API = "https://worldofvirtualpinball.com/api/whsc/v1"
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "pinproof" / "config.toml"
 DEFAULTS = {
@@ -273,12 +273,55 @@ def set_field(obj, names, value):
     raise Fail(f"timer template has no {names[0]}")
 
 
-def append_block(path, block):
+def install_block(path, block):
+    """Append the telemetry block to a script, or replace an older one (as the official patcher 2.0 does).
+    Returns "added", "updated" or "current"."""
     raw = path.read_bytes()
+    state = "added"
     if re.search(rb"(?im)^\s*Sub\s+WoVP_Timer_Timer\b", raw):
-        return False
+        marker = re.search(r"PATCH\|script=[0-9.]+", block)
+        if marker and re.search(re.escape(marker.group(0).encode()) + rb"(?![0-9.])", raw):
+            return "current"
+        old = re.search(rb"(?m)^'\s*=+\s*\r?\n'\s*WoVP Telemetry v", raw)
+        if not marker or not old:
+            raise Fail(f"{path.name}: unrecognised WoVP block, nothing changed (restore the original and patch again)")
+        # The old block is cut to the end of the file: refuse if someone added their own code after it
+        own = re.search(rb"(?im)^[ \t]*(?:(?:Public|Private)[ \t]+)?(?:Sub|Function)[ \t]+(?!WoVP_)(\w+)", raw[old.start():])
+        if own:
+            raise Fail(f"{path.name}: code after the old WoVP block ({own.group(1).decode()}), nothing changed")
+        raw, state = raw[:old.start()], "updated"
     crlf = block.replace("\r\n", "\n").replace("\n", "\r\n")
     path.write_bytes(raw.rstrip() + b"\r\n\r\n" + crlf.encode("utf-8") + b"\r\n")
+    return state
+
+
+def add_timers(ext):
+    """Clone the table's first timer into the two WoVP timers; False if the table already has them."""
+    index_path = ext / "gameitems.json"
+    index = json.loads(index_path.read_text(encoding="utf-8"))
+    names = [e.get("file_name", "") for e in index]
+    if any(re.search(r"WoVP_Timer|WoVP_FastTimer", n, re.I) for n in names):
+        return False
+    timers = [e for e in index if re.search(r"(^|[\\/])timer\.", e.get("file_name", ""), re.I)]
+    if not timers:
+        raise Fail("the table has no timer to use as a template")
+    tpl_entry = timers[0]
+    tpl_rel = tpl_entry["file_name"]
+    tpl_path = ext / tpl_rel if (ext / tpl_rel).exists() else ext / "gameitems" / Path(tpl_rel).name
+    tpl = json.loads(tpl_path.read_text(encoding="utf-8"))
+    prefix = Path(tpl_rel).name.split(".", 1)[0]
+    for name, interval in TIMERS:
+        item = json.loads(json.dumps(tpl))
+        set_field(item, ("name",), name)
+        set_field(item, ("timer_interval", "interval"), interval)
+        set_field(item, ("is_timer_enabled", "is_enabled", "isenabled", "enabled"), True)
+        leaf = f"{prefix}.{re.sub(r'[^a-z0-9]+', '_', name.lower()).strip('_')}.json"
+        (tpl_path.parent / leaf).write_text(json.dumps(item, indent=2), encoding="utf-8")
+        entry = dict(tpl_entry)
+        sep = "\\" if "\\" in tpl_rel else "/"
+        entry["file_name"] = tpl_rel.rsplit(sep, 1)[0] + sep + leaf if sep in tpl_rel else leaf
+        index.append(entry)
+    index_path.write_text(json.dumps(index, indent=2, ensure_ascii=False), encoding="utf-8")
     return True
 
 
@@ -289,49 +332,39 @@ def patch_table(cfg, vpx, dry, backup):
     try:
         ext = tmp / "x"
         run_tool(cfg, "extract", str(vpx), "-o", str(ext))
-        index_path = ext / "gameitems.json"
-        index = json.loads(index_path.read_text(encoding="utf-8"))
-        names = [e.get("file_name", "") for e in index]
-        if any(re.search(r"WoVP_Timer|WoVP_FastTimer", n, re.I) for n in names):
-            return "already patched"
-        timers = [e for e in index if re.search(r"(^|[\\/])timer\.", e.get("file_name", ""), re.I)]
-        if not timers:
-            raise Fail("the table has no timer to use as a template")
-        tpl_entry = timers[0]
-        tpl_rel = tpl_entry["file_name"]
-        tpl_path = ext / tpl_rel if (ext / tpl_rel).exists() else ext / "gameitems" / Path(tpl_rel).name
-        tpl = json.loads(tpl_path.read_text(encoding="utf-8"))
-        prefix = Path(tpl_rel).name.split(".", 1)[0]
-        for name, interval in TIMERS:
-            item = json.loads(json.dumps(tpl))
-            set_field(item, ("name",), name)
-            set_field(item, ("timer_interval", "interval"), interval)
-            set_field(item, ("is_timer_enabled", "is_enabled", "isenabled", "enabled"), True)
-            leaf = f"{prefix}.{re.sub(r'[^a-z0-9]+', '_', name.lower()).strip('_')}.json"
-            (tpl_path.parent / leaf).write_text(json.dumps(item, indent=2), encoding="utf-8")
-            entry = dict(tpl_entry)
-            sep = "\\" if "\\" in tpl_rel else "/"
-            entry["file_name"] = tpl_rel.rsplit(sep, 1)[0] + sep + leaf if sep in tpl_rel else leaf
-            index.append(entry)
-        index_path.write_text(json.dumps(index, indent=2, ensure_ascii=False), encoding="utf-8")
+        added = add_timers(ext)
         scripts = list(ext.rglob("*.vbs"))
         if len(scripts) != 1:
             raise Fail(f"expected one script in the extracted table, found {len(scripts)}")
-        append_block(scripts[0], block)
-        out = tmp / vpx.name
-        run_tool(cfg, "assemble", str(ext), str(out))
-        run_tool(cfg, "verify", str(out))
+        state = install_block(scripts[0], block)
+        # Prepare the sidecar on a copy first, so that a refusal leaves both files as they were
         sidecar = vpx.with_suffix(".vbs")
-        if dry:
-            return "dry run OK" + (" (would also patch the sidecar .vbs)" if sidecar.exists() else "")
-        bak = vpx.with_name(vpx.name + backup)
-        if backup and not bak.exists():
-            shutil.copy2(vpx, bak)
-        shutil.move(str(out), str(vpx))
-        note = ""
+        side_state, side_new = None, tmp / "sidecar.vbs"
         if sidecar.exists():
-            note = " + sidecar .vbs" if append_block(sidecar, block) else " (sidecar .vbs already had it)"
-        return "patched" + note + (f", original kept as {bak.name}" if backup else "")
+            shutil.copyfile(sidecar, side_new)
+            side_state = install_block(side_new, block)
+        table_changed = added or state != "current"
+        side_changed = side_state in ("added", "updated")
+        if not table_changed and not side_changed:
+            return "already patched"
+        if table_changed:
+            out = tmp / vpx.name
+            run_tool(cfg, "assemble", str(ext), str(out))
+            run_tool(cfg, "verify", str(out))
+        verb = "updated" if "updated" in (state, side_state) else "patched"
+        if dry:
+            return f"dry run OK, would be {verb}" + (" (also the sidecar .vbs)" if side_changed else "")
+        note = ""
+        if table_changed:
+            bak = vpx.with_name(vpx.name + backup)
+            if backup and not bak.exists():
+                shutil.copy2(vpx, bak)
+            shutil.move(str(out), str(vpx))
+            note = f", original kept as {bak.name}" if backup else ""
+        if side_changed:
+            sidecar.write_bytes(side_new.read_bytes())
+            note = " + sidecar .vbs" + note
+        return verb + note
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
