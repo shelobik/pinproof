@@ -26,7 +26,7 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 API = "https://worldofvirtualpinball.com/api/whsc/v1"
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "pinproof" / "config.toml"
 DEFAULTS = {
@@ -215,10 +215,20 @@ def match_challenge(cfg, challenges, vpx, vps=None):
             found = sum(k.lower() in text for k in kws)
             if found == len(kws):
                 scored.append(c)
-    if len(scored) == 1:
-        return scored[0], "script keywords"
     if len(scored) > 1:
-        raise Fail("several challenges match this table: " + ", ".join(c["name"] for c in scored) + " (use --challenge)")
+        # Generic keywords (VPW, String...) can match several challenges: prefer the one whose table name shares
+        # the most words with the filename, then the one with the most keywords; a real tie is an error.
+        words = set(re.findall(r"\w+", vpx.stem.lower()))
+        def rank(c):
+            tw = set(re.findall(r"\w+", ((c.get("pinballTable") or {}).get("name") or "").lower()))
+            return len(tw & words), len([k for k in c.get("scriptMatchKeywords") or [] if k])
+        scored.sort(key=rank, reverse=True)
+        if rank(scored[0]) == rank(scored[1]):
+            raise Fail("several challenges match this table:\n" + "\n".join(f"  {c['id']}  {c['name']}" for c in scored)
+                       + "\nuse --challenge <id or name> or --vps <id>")
+        return scored[0], "script keywords (best of several)"
+    if scored:
+        return scored[0], "script keywords"
     raise Fail(f"no active challenge for {vpx.name} (use --vps or --challenge)")
 
 
@@ -402,7 +412,7 @@ def cmd_challenges(cfg, a):
         if best:
             state = "pending" if best.get("IsPending") else f"#{best.get('Position')}"
             mine = f"{best.get('Score') or 0:,} ({state})"
-        print(f"\n  {c['name']}\n    type {c.get('challengeTypeCode')}, ends {c.get('endDateUTC', '')[:16].replace('T', ' ')} UTC"
+        print(f"\n  {c['name']}\n    id {c['id']}, type {c.get('challengeTypeCode')}, ends {c.get('endDateUTC', '')[:16].replace('T', ' ')} UTC"
               f"\n    VPS {t.get('externalId')}, version: {(c.get('pinballTableVersion') or {}).get('name', '?')}"
               f"\n    keywords: {', '.join(c.get('scriptMatchKeywords') or []) or '—'}\n    your score: {mine}")
     return 0
@@ -499,9 +509,12 @@ def cmd_submit(cfg, a):
             raise Fail(f"image not found: {img}")
         challenges = active_challenges(cfg)
         if a.challenge:
-            ch = next((c for c in challenges if c["id"] == a.challenge), None)
-            if not ch:
-                raise Fail(f"challenge {a.challenge} is not active")
+            q = a.challenge.lower()
+            hits = [c for c in challenges if c["id"] == a.challenge] or [c for c in challenges if q in c["name"].lower()]
+            if len(hits) != 1:
+                raise Fail(f"challenge {a.challenge} is not active" if not hits else
+                           "--challenge matches several: " + ", ".join(c["name"] for c in hits))
+            ch = hits[0]
             how = "--challenge"
         else:
             ch, how = match_challenge(cfg, challenges, vpx, a.vps)
@@ -603,7 +616,7 @@ def main():
     p.add_argument("--score", type=int, default=0, help="score (default 0: WoVP reads it from the image)")
     p.add_argument("--note", help="note for the admins")
     p.add_argument("--vps", help="VPS game id of the table (default: VPinFE .info or script keywords)")
-    p.add_argument("--challenge", help="challenge id (see `challenges --json`)")
+    p.add_argument("--challenge", help="challenge id or part of its name (see `pinproof challenges`)")
     p.add_argument("-n", "--dry-run", action="store_true", help="find the challenge and take the screenshot (kept in log_dir), send nothing")
     p.set_defaults(func=cmd_submit)
 

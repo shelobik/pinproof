@@ -108,7 +108,8 @@ half a second after the command starts. To check it before it goes out, set `con
 
 The challenge is found by, in order: `--challenge ID`, `--vps ID`, the VPS id in a [VPinFE](https://github.com/superhac/vpinfe)
 `.info` file next to the table, a unique table name in the VPX filename, then the challenge's script keywords
-(all must appear in the table filename or script).
+(all must appear in the table filename or script; if several match, the best fit to the filename wins).
+`--challenge` takes the id shown by `pinproof challenges` or a unique part of the challenge name.
 
 **Logs**: the telemetry writes `WoVP_<rom>_<start time>.log` into `log_dir` (one file per table start, every 5 s).
 There is no score in the name, so `submit` keeps a hard link of the table's newest log in `log_dir/submitted/` and

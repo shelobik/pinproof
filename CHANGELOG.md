@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1 — 2026-12-09
+- Fix: `submit` no longer fails with "several challenges match this table" when generic script keywords match more challenges; it picks the one whose table name best fits the filename.
+- `challenges` shows each challenge id; `--challenge` also accepts part of the challenge name; the ambiguity error lists the ids.
+
 ## 0.2.0 — 2026-12-05
 - `patch` now upgrades tables that carry an older WoVP telemetry script (e.g. to the v2.0 script of WoVP Patcher 2.0), as the official patcher does; before, it skipped them.
 
