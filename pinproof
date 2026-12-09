@@ -26,7 +26,7 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
-VERSION = "0.2.1"
+VERSION = "0.2.2"
 API = "https://worldofvirtualpinball.com/api/whsc/v1"
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "pinproof" / "config.toml"
 DEFAULTS = {
@@ -193,6 +193,11 @@ def table_script(cfg, vpx):
         return ""
 
 
+def words(text):
+    """Lowercase alphanumeric words; `_`, `-` and brackets separate them (file names use `_` for spaces)."""
+    return re.findall(r"[a-z0-9]+", (text or "").lower())
+
+
 def match_challenge(cfg, challenges, vpx, vps=None):
     """Match by VPS ID, unique table name, or script keywords."""
     vps = vps or table_vps_id(vpx)
@@ -203,7 +208,7 @@ def match_challenge(cfg, challenges, vpx, vps=None):
     name_hits = []
     for c in challenges:
         name = (c.get("pinballTable") or {}).get("name")
-        if name and name.lower() in vpx.stem.lower():
+        if name and " ".join(words(name)) in " ".join(words(vpx.stem)):
             name_hits.append(c)
     if len(name_hits) == 1:
         return name_hits[0], "table name"
@@ -218,10 +223,10 @@ def match_challenge(cfg, challenges, vpx, vps=None):
     if len(scored) > 1:
         # Generic keywords (VPW, String...) can match several challenges: prefer the one whose table name shares
         # the most words with the filename, then the one with the most keywords; a real tie is an error.
-        words = set(re.findall(r"\w+", vpx.stem.lower()))
+        file_words = set(words(vpx.stem))
         def rank(c):
-            tw = set(re.findall(r"\w+", ((c.get("pinballTable") or {}).get("name") or "").lower()))
-            return len(tw & words), len([k for k in c.get("scriptMatchKeywords") or [] if k])
+            tw = set(words((c.get("pinballTable") or {}).get("name")))
+            return len(tw & file_words), len([k for k in c.get("scriptMatchKeywords") or [] if k])
         scored.sort(key=rank, reverse=True)
         if rank(scored[0]) == rank(scored[1]):
             raise Fail("several challenges match this table:\n" + "\n".join(f"  {c['id']}  {c['name']}" for c in scored)
