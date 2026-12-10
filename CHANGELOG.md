@@ -2,6 +2,7 @@
 
 ## 0.2.2 — 2026-12-10
 - Fix: `submit` could not tell tables apart when the VPX file name uses `_` for spaces (`Star_Trek_The_Next_Generation_(Williams_1993)_VPW_Mod_v1.1`). Matching split names with `\w+`, which keeps `_` inside words, so the table-name check and the best-fit tiebreak found no common words and reported "several challenges match this table". File and table names are now compared as plain alphanumeric words.
+- Docs: README shows `submit --challenge`/`--vps` examples and says to give the value alone (no literal `ID`); `--help` names the values `CHALLENGE_ID_OR_NAME` and `VPS_ID`.
 
 ## 0.2.1 — 2026-12-09
 - Fix: `submit` no longer fails with "several challenges match this table" when generic script keywords match more challenges; it picks the one whose table name best fits the filename.

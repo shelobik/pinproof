@@ -620,8 +620,8 @@ def main():
     p.add_argument("--image", help="screenshot to send (default: run screenshot_command)")
     p.add_argument("--score", type=int, default=0, help="score (default 0: WoVP reads it from the image)")
     p.add_argument("--note", help="note for the admins")
-    p.add_argument("--vps", help="VPS game id of the table (default: VPinFE .info or script keywords)")
-    p.add_argument("--challenge", help="challenge id or part of its name (see `pinproof challenges`)")
+    p.add_argument("--vps", metavar="VPS_ID", help="VPS id of the table, e.g. --vps AbCdEfGhIj (default: VPinFE .info or script keywords)")
+    p.add_argument("--challenge", metavar="CHALLENGE_ID_OR_NAME", help="challenge id or part of its name, e.g. --challenge \"Star Trek\" (see `pinproof challenges`)")
     p.add_argument("-n", "--dry-run", action="store_true", help="find the challenge and take the screenshot (kept in log_dir), send nothing")
     p.set_defaults(func=cmd_submit)
 

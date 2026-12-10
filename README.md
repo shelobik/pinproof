@@ -95,7 +95,13 @@ pinproof submit            # the table VPX is running now, screenshot of the who
 pinproof submit -n         # dry run: find the challenge and take the screenshot, send nothing;
                            # the screenshot is kept as log_dir/pinproof-dryrun.png (or .jpg) to check
 pinproof submit --image shot.png "Some Table.vpx"
+pinproof submit --challenge "Star Trek"                                  # part of the challenge name
+pinproof submit --challenge 1e493495-9adf-4d52-8823-ae8baac844ea         # challenge id from `pinproof challenges`
+pinproof submit --vps AbCdEfGhIj                                         # VPS id of the table
 ```
+
+`--challenge` and `--vps` take the value alone: `--challenge <challenge id or name>`, `--vps <VPS id>`. Do not write
+the word `ID` in front of it.
 
 Every screenshot `submit` sends is also kept in `log_dir/screenshots/` (`<date>_<time>_<table>.jpg`); if the upload
 fails, the error shows the `pinproof submit --image ...` command to send it again.
@@ -106,7 +112,7 @@ Displays cycle through other texts after a game: press while your score is shown
 half a second after the command starts. To check it before it goes out, set `confirm_command`, e.g. a script that shows
 `{file}` and waits for a button; `submit` then exits with 2 if it says no.
 
-The challenge is found by, in order: `--challenge ID`, `--vps ID`, the VPS id in a [VPinFE](https://github.com/superhac/vpinfe)
+The challenge is found by, in order: `--challenge <challenge id or name>`, `--vps <VPS id>`, the VPS id in a [VPinFE](https://github.com/superhac/vpinfe)
 `.info` file next to the table, a unique table name in the VPX filename, then the challenge's script keywords
 (all must appear in the table filename or script; if several match, the best fit to the filename wins).
 `--challenge` takes the id shown by `pinproof challenges` or a unique part of the challenge name.
