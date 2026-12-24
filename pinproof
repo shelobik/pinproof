@@ -146,9 +146,13 @@ def active_challenges(cfg, scoreboard=False):
 
 
 def my_best(challenge, uid):
-    scores = [i["values"] for i in (challenge.get("scoreboard") or {}).get("items", [])
-              if i.get("values", {}).get("UserId") == uid]
-    return max(scores, key=lambda v: v.get("Score") or 0) if scores else None
+    uid_str = str(uid).strip().lower()
+    scores = [
+        i["values"]
+        for i in (challenge.get("scoreboard") or {}).get("items", [])
+        if str((i.get("values") or {}).get("userId") or "").strip().lower() == uid_str
+    ]
+    return max(scores, key=lambda v: v.get("score") or 0) if scores else None
 
 
 # ---------------------------------------------------------------- tables
@@ -415,8 +419,8 @@ def cmd_challenges(cfg, a):
         best = my_best(c, uid)
         mine = "—"
         if best:
-            state = "pending" if best.get("IsPending") else f"#{best.get('Position')}"
-            mine = f"{best.get('Score') or 0:,} ({state})"
+            state = "pending" if best.get("isPending") else f"#{best.get('position')}"
+            mine = f"{best.get('score') or 0:,} ({state})"
         print(f"\n  {c['name']}\n    id {c['id']}, type {c.get('challengeTypeCode')}, ends {c.get('endDateUTC', '')[:16].replace('T', ' ')} UTC"
               f"\n    VPS {t.get('externalId')}, version: {(c.get('pinballTableVersion') or {}).get('name', '?')}"
               f"\n    keywords: {', '.join(c.get('scriptMatchKeywords') or []) or '—'}\n    your score: {mine}")
