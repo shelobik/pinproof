@@ -1,6 +1,6 @@
 # Contributor and agent instructions
 
-**Deploy:** a release is a version tag. Add a `CHANGELOG.md` line, raise `VERSION` and push the tag `vX.Y.Z` with every change to the tool. This repository is public.
+**Deploy:** allowed. Every change to the tool is a release: add a `CHANGELOG.md` line, raise `VERSION`, commit, push and run `./deploy.sh`, which pushes the tag `vX.Y.Z`. This repository is public.
 
 - Read README.md and docs/CURRENT.md before changes. Consult relevant source and tests.
 - Keep changes scoped, preserve standard-library-only Python compatibility and existing installation behavior.
